@@ -3,18 +3,14 @@
 # ✅ Move the photos to the Images folder and the videos to the Videos folder
 # ✅ Move the txt file to the TXT and the code to the Code folder
 # ✅ Add a help mode (Help book)
-
-# o Add function reset a last changes
-
+# ✅ Add a new function reset last changes
 # o Create folder with name Day and Month file, and move the file his
+# o Fix function load_changes_to_log
 
 import os
 import sys
 from time import sleep
 from time import ctime
-
-if os.path.isfile('history_changes.log'):
-	os.remove('history_changes.log')
 
 print('\n—————————————— 🗂️ File Sorter\n')
 
@@ -30,8 +26,6 @@ def dry_run(unsorted_files, path):
 	display_text("simple output", os.path.abspath(path))
 
 	for index, file in enumerate(unsorted_files):
-
-		sleep(0.5)
 		load_changes_to_log('.', file)
 
 		if os.path.isdir(file) and os.listdir(file) != []:
@@ -56,8 +50,10 @@ def by_type(unsorted_files, path):
 	os.makedirs('Code', exist_ok=True)
 	os.makedirs('Dirs', exist_ok=True)
 
+	if os.path.isfile('history_changes.log'):
+		os.remove('history_changes.log')
+
 	for index, file in enumerate(files):
-		sleep(0.5)
 		print(f"{index + 1}. {file.ljust(len(max(unsorted_files, key=len)))} | {'Dir' if os.path.splitext(file)[1] == '' else os.path.splitext(file)[1]	}")
 
 		if file not in new_dirs and file != sys.argv[0] and file != '.git':
@@ -72,7 +68,7 @@ def by_type(unsorted_files, path):
 			elif os.path.splitext(file)[1] == '':
 				load_changes_to_log('Dirs', file)
 
-def by_date(unsorted_files):
+def by_date(unsorted_files, path):
 	display_text("CREATION/CHANGED/MODIFICATION", path)
 
 	def sum_hours(file):
@@ -103,23 +99,28 @@ def by_size(unsorted_files, path):
 		load_changes_to_log('.', file)
 		print(f"{index + 1}. {file.ljust(len(max(sort_files, key=len)))} | {round(os.path.getsize(file) / 1024, 2)}KB")
 
-def reset_last_changes(files, path):
-	pass
-	#
-	#
-	#   При первой сортировке/перемещении/удаление/изменений файлов
-	#	Создаётся лог history_changes.log, и туда записываются действия над файлами
-	# 	Если файл был перемещён: имя_файла: первый_путь_файла, второй_путь_файла, третий_путь_файла
-	#	Если файл был удалён: имя_файла: удалён [дата:время]
-	#	Если файл был изменён: имя_файла: последние изменения [дата:время]
-	#	И при --reset-last-changes начинать с последнего пути, то есть возвращать его по последнему пути
-	#   
-	# 	НАПРИМЕР: фиксируем /home/slowburn/FS/'pavel_durov_edit.mp4' --> /home/slowburn/FS/'pavel_durov_edit.mp4'/Videos
-	#	ЛОГ ЗАПИСИ: 'pavel_durov_edit.mp4': /home/slowburn/FS/'pavel_durov_edit.mp4', /home/slowburn/FS/'pavel_durov_edit.mp4'/Videos
-	#   Иначе просто записывать в лог нынешний путь
-	#
-	#
-	#
+def unpack_and_clean(files, path):
+	for filename in files:
+		new_path = os.path.split(os.path.abspath(filename))[0] # Save the main path
+
+		if filename in new_dirs: # Если знакомая папки из списка new_dirs
+			if not os.listdir(filename): # Если пуста
+				os.removedirs(filename) # Удаляем пустую директорию
+				print(f"  ✗ Deleted {filename}")
+				continue
+			else: # Иначе все файлы переместить назад
+				os.chdir(filename)
+				print()
+				for file in os.listdir():
+					source = os.path.abspath(file)
+					target = os.path.join(new_path, file)
+					os.rename(source, target)
+					print(f"  ↩ {file}: {source} → {target}")
+				os.chdir("..") # После работы над файлом, возвращаемся назад
+				os.removedirs(filename) # Удаляем пустую директорию
+				print(f"  ✗ Deleted {filename}")
+
+	print("\n✓ Откат завершён.")
 
 def display_text(filter_name, path):
 	print(f'You select sorted filter by {filter_name} in {path}')
@@ -128,11 +129,15 @@ def display_text(filter_name, path):
 
 def help():
 	print(f'Usage: python3 {sys.argv[0]} [FOLDER] [MODE]\n')
-	print(f"  {str("-t, --by-type").ljust(20)} Distribute the files into folders (Images, Videos, TXT, Code, Dirs).")
-	print(f"  {str("-h, --help").ljust(20)} Get a help book")
+	print(f"  {str(" -h,  --help").ljust(25)} Get a help book.")
+	print(f"  {str(" -r,  --dry-run").ljust(25)} Simple files output.")
+	print(f"  {str(" -s,  --by-size").ljust(25)} File output and his size.")
+	print(f"  {str(" -d,  --by-date").ljust(25)} File output and his last date (creation/modification).")
+	print(f"  {str(" -u,  --unpack-files").ljust(25)} Unpacking files from folders (Images, Videos, TXT, Code, Dirs).")
+	print(f"  {str(" -t,  --by-type").ljust(25)} Distribute the files into folders (Images, Videos, TXT, Code, Dirs).\n")
 
 def load_changes_to_log(folder_name, file):
-	with open('history_changes.log', 'a+') as file_path:
+	with open('history_changes.log', 'w') as file_path:
 
 		folders = []
 
@@ -140,8 +145,12 @@ def load_changes_to_log(folder_name, file):
 			folders.append(os.path.abspath(file))
 		else:
 			folders.append(f"{os.path.abspath(file)}, ")
-			os.replace(file, f'{folder_name}/{file}')
-			folders.append(os.path.abspath(file))
+			os.rename(file, os.path.join(folder_name, file))
+
+			new_path_f = os.path.split(os.path.abspath(file))[0]
+			new_path_f += f"/{folder_name}/{file}" if os.name == 'posix' else f"\\{folder_name}\\{file}"
+			# new_path_f = new_path_f.replace(' ', '')
+			folders.append(new_path_f)
 
 		file_path.write(f"{str(file + ":").ljust(31)}")
 		file_path.writelines(folders)
@@ -151,14 +160,16 @@ modes = {
 	'-h': help,
 	'-t': by_type,
 	'-r': dry_run,
+	'-d': by_date,
 	'-s': by_size,
+	'-u': unpack_and_clean,
 
 	'--help': help,
 	'--by-type': by_type,
 	'--dry-run': dry_run,
 	'--by-date': by_date,
 	'--by-size': by_size,
-	'--reset-last-changes': reset_last_changes,
+	'--unpack-files': unpack_and_clean,
 }
 
 if mode in ['-h', '--help']:
