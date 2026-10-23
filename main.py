@@ -4,20 +4,21 @@
 # ✅ Move the txt file to the TXT and the code to the Code folder
 # ✅ Add a help mode (Help book)
 # ✅ Add a new function reset last changes
+# ✅ Fix function load_changes_to_log
+
 # o Create folder with name Day and Month file, and move the file his
-# o Fix function load_changes_to_log
+
 
 import os
 import sys
+import datetime
 from time import sleep
 from time import ctime
 
-print('\n—————————————— 🗂️ File Sorter\n')
+print('\n—————————————— 🗂️ File Sorter')
 
 path = '.' if len(sys.argv) < 2 else sys.argv[1] # Work PATH
 mode = '-h' if len(sys.argv) < 3 else sys.argv[2] # Select mode
-
-new_dirs = ['Dirs','Images', 'Videos', 'TXT', 'Code']
 
 files = os.listdir(path)
 os.chdir(path)
@@ -25,85 +26,109 @@ os.chdir(path)
 def dry_run(unsorted_files, path):
 	display_text("simple output", os.path.abspath(path))
 
+	files = {}
+
 	for index, file in enumerate(unsorted_files):
-		load_changes_to_log('.', file)
+		files[file] = os.path.abspath(file)
 
 		if os.path.isdir(file) and os.listdir(file) != []:
 			print(f"{index + 1}. {file} ———>", *os.listdir(file))
 		else:
 			print(f"{index + 1}. {file}")
 
+	load_changes_to_log(files)
+
 def by_type(unsorted_files, path):
 
 	display_text("TYPE FILE", path)
 
-	files = sorted(unsorted_files, key=lambda file: os.path.splitext(file)[-1])
+	sort_files = sorted(unsorted_files, key=lambda file: os.path.splitext(file)[1])
 	
-	images = ['.jpg', '.png', '.gif']
-	videos = ['.mp4', '.webp']
 	txt = ['.txt', '.docx']
 	code = ['.py', '.html', '.css', '.js', '.sh', '.cpp', '.cs', '.php']
+	images = ['.jpg', '.png', '.gif']
+	videos = ['.mp4', '.webp']
 
-	os.makedirs('Images', exist_ok=True)
-	os.makedirs('Videos', exist_ok=True)
 	os.makedirs('TXT', exist_ok=True)
 	os.makedirs('Code', exist_ok=True)
+	os.makedirs('Images', exist_ok=True)
+	os.makedirs('Videos', exist_ok=True)
 	os.makedirs('Dirs', exist_ok=True)
 
-	if os.path.isfile('history_changes.log'):
-		os.remove('history_changes.log')
+	files = {}
 
-	for index, file in enumerate(files):
-		print(f"{index + 1}. {file.ljust(len(max(unsorted_files, key=len)))} | {'Dir' if os.path.splitext(file)[1] == '' else os.path.splitext(file)[1]	}")
+	def change_dir(old_path, new_path):
+		return os.rename(old_path, new_path), new_path
 
-		if file not in new_dirs and file != sys.argv[0] and file != '.git':
+	for index, file in enumerate(sort_files):
+		print(f"{index + 1}. { file.ljust(len(max( unsorted_files, key=len ))) } | Packing successfully ✓")
+
+		if file not in ['Dirs','Images', 'Videos', 'TXT', 'Code'] and file != sys.argv[0] and file != '.git':
 			if os.path.splitext(file)[1] in images:
-				load_changes_to_log('Images', file)
+				change_dir(os.path.abspath(file), os.path.join(os.path.abspath('Images'), file))
+				# --------------------------------------------------------------------
+				files[os.path.split(os.path.abspath(file))[1]] = os.path.abspath(file)
 			elif os.path.splitext(file)[1] in videos:
-				load_changes_to_log('Videos', file)
+				change_dir(os.path.abspath(file), os.path.join(os.path.abspath('Videos'), file))
+				# --------------------------------------------------------------------
+				files[os.path.split(os.path.abspath(file))[1]] = os.path.abspath(file)
 			elif os.path.splitext(file)[1] in txt:
-				load_changes_to_log('TXT', file)
+				change_dir(os.path.abspath(file), os.path.join(os.path.abspath('TXT'), file))
+				# --------------------------------------------------------------------
+				files[os.path.split(os.path.abspath(file))[1]] = os.path.abspath(file)
 			elif os.path.splitext(file)[1] in code:
-				load_changes_to_log('Code', file)
+				change_dir(os.path.abspath(file), os.path.join(os.path.abspath('Code'), file))
+				# --------------------------------------------------------------------
+				files[os.path.split(os.path.abspath(file))[1]] = os.path.abspath(file)
 			elif os.path.splitext(file)[1] == '':
-				load_changes_to_log('Dirs', file)
+				change_dir(os.path.abspath(file), os.path.join(os.path.abspath('Dirs'), file))
+				# --------------------------------------------------------------------
+				files[os.path.split(os.path.abspath(file))[1]] = os.path.abspath(file)
+
+	load_changes_to_log(files)
 
 def by_date(unsorted_files, path):
 	display_text("CREATION/CHANGED/MODIFICATION", path)
 
-	def sum_hours(file):
-
+	def pars_metadata(file):
 		time = ctime(os.path.getmtime(file)).split()
-		months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',]
+		months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',]
 
-		# Translate the format time in minutes: Wed Sep 16 23:50:14 2026
-		summ_minutes = (((int(time[4]) * 365) * 24) * 60) + ((((months.index(time[1]) + 1) * 30) * 24) * 60) + ((int(time[2]) * 24) * 60)
-		minutes = [int(t) for t in time[3].split(':')]
+		y, m, d = int(time[4]), months.index(time[1]), int(time[2])
+		H, M, S = [int(i) for i in time[3].split(':')]
 
-		return summ_minutes + (minutes[0] * 60) + minutes[1]
+		date = datetime.datetime(y, m, d, H, M, S)
 
-	sort_files = sorted(unsorted_files, key=sum_hours)
+		return date
+ 
+	sort_files = sorted(unsorted_files, key=pars_metadata)
+
+	files = {}
 
 	for index, file in enumerate(sort_files):
-		sleep(0.5)
-		load_changes_to_log('.', file)
+		files[file] = os.path.abspath(file)
 		print(f"{index + 1}. {file.ljust(len(max(sort_files, key=len)))} | {ctime(os.path.getmtime(file))}")
+
+	load_changes_to_log(files)
 
 def by_size(unsorted_files, path):
 	display_text("SIZE", path)
 
 	sort_files = sorted(unsorted_files, key=lambda file: os.path.getsize(file))
 
+	files = {}
+
 	for index, file in enumerate(sort_files):
-		sleep(0.5)
-		load_changes_to_log('.', file)
+		files[file] = os.path.abspath(file)
 		print(f"{index + 1}. {file.ljust(len(max(sort_files, key=len)))} | {round(os.path.getsize(file) / 1024, 2)}KB")
+
+	load_changes_to_log(files)
 
 def unpack_and_clean(files, path):
 	for filename in files:
 		new_path = os.path.split(os.path.abspath(filename))[0] # Save the main path
 
-		if filename in new_dirs: # Если знакомая папки из списка new_dirs
+		if filename in ['Dirs','Images', 'Videos', 'TXT', 'Code']: # Если знакомая папка из списка ['Dirs','Images', 'Videos', 'TXT', 'Code']
 			if not os.listdir(filename): # Если пуста
 				os.removedirs(filename) # Удаляем пустую директорию
 				print(f"  ✗ Deleted {filename}")
@@ -120,10 +145,20 @@ def unpack_and_clean(files, path):
 				os.removedirs(filename) # Удаляем пустую директорию
 				print(f"  ✗ Deleted {filename}")
 
-	print("\n✓ Откат завершён.")
+	print("\n✓ Unpacking successfully.")
+
+def load_changes_to_log(files):
+	if files:
+		with open('history_changes.log', 'w') as log_file:
+			padding = len(max(list(files.values()), key=len))
+
+			for key, value in files.items():
+				log_file.write(f"{key}: {value.rjust(padding)}\n")
+	else:
+		print('\n✓ Nothing changes.')
 
 def display_text(filter_name, path):
-	print(f'You select sorted filter by {filter_name} in {path}')
+	print(f'\nYou select sorted filter by {filter_name} in {path}')
 	sleep(0.5)
 	print('One second...')
 
@@ -135,26 +170,6 @@ def help():
 	print(f"  {str(" -d,  --by-date").ljust(25)} File output and his last date (creation/modification).")
 	print(f"  {str(" -u,  --unpack-files").ljust(25)} Unpacking files from folders (Images, Videos, TXT, Code, Dirs).")
 	print(f"  {str(" -t,  --by-type").ljust(25)} Distribute the files into folders (Images, Videos, TXT, Code, Dirs).\n")
-
-def load_changes_to_log(folder_name, file):
-	with open('history_changes.log', 'w') as file_path:
-
-		folders = []
-
-		if folder_name == '.':
-			folders.append(os.path.abspath(file))
-		else:
-			folders.append(f"{os.path.abspath(file)}, ")
-			os.rename(file, os.path.join(folder_name, file))
-
-			new_path_f = os.path.split(os.path.abspath(file))[0]
-			new_path_f += f"/{folder_name}/{file}" if os.name == 'posix' else f"\\{folder_name}\\{file}"
-			# new_path_f = new_path_f.replace(' ', '')
-			folders.append(new_path_f)
-
-		file_path.write(f"{str(file + ":").ljust(31)}")
-		file_path.writelines(folders)
-		file_path.write("\n")
 
 modes = {
 	'-h': help,
