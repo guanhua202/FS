@@ -1,14 +1,3 @@
-# ——————————————————— 🗂️ File Sorter
-# o Заменить подстрочную проверку file not in sys.argv[0] / file not in '.git' на сравнение путей
-# o Обработать коллизию имён в by_type (единое поведение с -u и -d)
-# o Обработать смену файловой системы при перемещении
-
-# o Создавать папки Low/Medium/High/Hard Size:
-# 	o Low Size < 25MB
-# 	o Medium Size > 25MB
-#	o High Size >= 50MB
-# 	o Hard Size >= 500MB
-
 import os
 from datetime import datetime
 from sys import argv
@@ -61,23 +50,18 @@ def by_type(unsorted_files, path):
 			if ext in images:
 				os.rename(old_path, os.path.join(abspath('FS_Images'), file))
 				files[filename] = old_path
-				# ----------------------------------------------
 			elif ext in videos:
 				os.rename(old_path, os.path.join(abspath('FS_Videos'), file))
 				files[filename] = old_path
-				# ----------------------------------------------
 			elif ext in txt:
 				os.rename(old_path, os.path.join(abspath('FS_TXT'), file))
 				files[filename] = old_path
-				# ----------------------------------------------
 			elif ext in code:
 				os.rename(old_path, os.path.join(abspath('FS_Code'), file))
 				files[filename] = old_path
-				# ----------------------------------------------
 			elif os.path.isdir(file):
 				os.rename(old_path, os.path.join(abspath('FS_Dirs'), file))
 				files[filename] = old_path
-				# ----------------------------------------------
 			else:
 				os.rename(old_path, os.path.join(abspath('FS_Other'), file))
 				files[filename] = old_path
@@ -158,14 +142,14 @@ def by_size(unsorted_files, path):
 
 def unpack_and_clean(files, path):
 	for filename in files:
-		new_path = os.getcwd() # os.path.split(os.path.abspath(filename))[0] # Save the main path
+		new_path = os.getcwd()
 
 		if filename in ['FS_Dirs', 'FS_Images', 'FS_Videos', 'FS_TXT', 'FS_Code', 'FS_Other'] + [date for date in files if '2026' in date and os.path.isdir(date)]:
-			if not os.listdir(filename): # If folder is void
-				os.rmdir(filename) # Delete void folder
+			if not os.listdir(filename):
+				os.rmdir(filename)
 				print(f"  ✗ Deleted {filename}")
 				continue
-			else: # Or Move to folder
+			else:
 				os.chdir(filename)
 				print()
 				for file in os.listdir():
@@ -173,26 +157,13 @@ def unpack_and_clean(files, path):
 					# target = os.path.join(new_path, file)
 					target = is_has_file(source, new_path, file)
 
-					# if os.path.exists(target):
-					# 	print(f"Такой файл уже существует {file} в {target}")
-					# 	func_select = int(input("Выберите действие над ним, пропустить/заменить/переименовать (1, 2, 3): "))
-												# 	if func_select == 1:
-					# 		continue
-					# 	elif func_select == 2:
-					# 		target = os.path.join(new_path, file)
-					# 	elif func_select == 3:
-					# 		# exsten_file = '.'.join([ext for ext in os.path.splitext(file)[1::]])
-					# 		target = os.path.join(new_path, input("Новое имя файла (с расширением): "))
-					# 		# file = file.split('.')
-					# 		# file = ("FS_" + f"{file[0]}.{file[1]}")
-
 					if not target:
 						continue
 					else:
 						os.rename(source, target)
 						print(f"  ↩ {file}: {source} → {target}")
 
-				os.chdir("..") # After work with file, we come back
+				os.chdir("..")
 
 				if not os.listdir(filename):
 					os.rmdir(filename) # Delete void folder
@@ -223,8 +194,6 @@ def help():
 	print(f"  {str(" -u,  --unpack-files").ljust(25)} Unpacking files from folders (FS_Images, FS_Videos, FS_TXT, FS_Code, FS_Dirs, FS_Other).")
 	print(f"  {str(" -t,  --by-type").ljust(25)} Distribute the files into folders (FS_Images, FS_Videos, FS_TXT, FS_Code, FS_Dirs, FS_Other).\n")
 
-# help_key = FileSorter()
-
 modes = {
 	'-h': help, '--help': help,
 	'-t': by_type, '--by-type': by_type,
@@ -240,7 +209,3 @@ except KeyError:
 	print('Ключ не найден.')
 except TypeError:
 	modes[mode]()
-# if mode in ['-h', '--help', '']:
-# 	modes[mode]()
-# else:
-# 	modes[mode](files, path)
